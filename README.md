@@ -1,48 +1,105 @@
 # Product Search Ranking
-A product search ranking system built on Home Depot product search dataset obtained from Kaggle. The project uses lexical retrieval, dense retrieval, hybrid retrieval, and Learning-to-Rank methods for improving search relevance.
+
+A product search ranking system built on the Home Depot Product Search Relevance dataset. The project explores lexical and dense retrieval, hybrid search, and Learning-to-Rank to improve product search relevance.
 
 ## Overview
-The system takes a query and return a ranking of items from the catalog based on the relevance to the query. 
 
-The project explores several methods listed down.
+Given a search query, the system retrieves and ranks relevant products from a catalog of over 86,000 items.
 
-- **BM25** for lexical retrieval
-- **Dense retrieval** using Sentence-Transformers
-- **Reciprocal Rank Fusion (RRF)** to combine BM25 and Dense into Hybrid
-- **LambdaMART** for Learning-to-rank, with later additional features
+The project compares several retrieval and ranking approaches:
+
+- **BM25** — lexical retrieval
+- **Dense Retrieval** — semantic search using Sentence-Transformers
+- **Hybrid Retrieval** — combines lexical and dense rankings using Reciprocal Rank Fusion (RRF)
+- **LambdaMART** — Learning-to-Rank model enhanced with query–product relevance features
+
+## Pipeline
+
+The following diagram illustrates the retrieval approaches and the Learning-to-Rank workflow.
+
+```mermaid
+flowchart TD
+    A["Search Query"] --> B["Product Catalog"]
+
+    B --> C["BM25 Retrieval"]
+    B --> D["Dense Retrieval"]
+
+    C --> E["BM25 Ranking"]
+    D --> F["Dense Ranking"]
+
+    E --> G["RRF"]
+    F --> G
+
+    E --> H["LambdaMART"]
+    F --> H
+
+    I["Token Overlap"] --> H
+    J["BM25 × Dense Score"] --> H
+    K["All Query Terms in Title"] --> H
+
+    G --> L["Hybrid Ranking"]
+    H --> M["Feature-Enhanced Ranking"]
+
+    E --> N["Compare Ranking Performance"]
+    F --> N
+    L --> N
+    H --> N
+    M --> N
+
+    N --> O["NDCG@3 / NDCG@5"]
+```
 
 ## Dataset
-The data is obtained from [Home Depot Product Search Relevance Kaggle competition](https://www.kaggle.com/competitions/home-depot-product-search-relevance/data). 
 
-It contains:
-- 86k+ product in product catalogs
-- Product ID, title, description, attribute name and attribute value
-- 11k+ unique queries
-- For search term used, its paired with product ID and their corresponding relevance score, from 1.0 (irrelevant) to 3.0 (highly relevant) provided by human raters
+The dataset comes from the [Home Depot Product Search Relevance Kaggle competition](https://www.kaggle.com/competitions/home-depot-product-search-relevance/data).
 
-## Models
+It includes:
+
+- Over 86,000 products, with titles, descriptions, and attributes
+- Over 11,000 unique search queries
+- Query–product relevance labels rated by human annotators, ranging from 1 (least relevant) to 3 (most relevant)
+
+## Retrieval Methods
+
 ### BM25
-BM25 is the baseline for lexical retrieval. It basically tries to find token matches from the search term in product titles, description and attributes.
+
+Used as the lexical retrieval baseline, BM25 scores products based on query-term matches across product titles, descriptions, and attributes.
 
 ### Dense Retrieval
-Dense retrieval utilize Sentence-Transformers to encode queries and product information into vector, then compute their cosine distance (similarity) to retrieve similar products.
+
+Sentence-Transformers encode queries and product information into vector representations. Products are retrieved based on cosine similarity between their embeddings, allowing the system to capture semantic relevance beyond exact keyword matches.
 
 ### Hybrid Retrieval
-Hybrid combines the BM25 and Dense by using Reciprocal Rank Fusion (RRF).
+
+Combines BM25 and dense retrieval rankings using Reciprocal Rank Fusion (RRF), bringing together lexical matching and semantic similarity into a single ranked list.
 
 ## Learning-to-Rank
-In addition to hybrid retrieval, LambdaMART is also trained using BM25 and Dense scores.
 
-Then additional features are generated to further improve the model. These features are:
-- Token overlap
-- Jaccard similarity
-- Whether all query terms occur in the product title
+LambdaMART is trained using BM25 and dense retrieval scores to improve the ordering of candidate products.
 
-## Result
-|**Method**             |**NDCG@3**|**NDCG@5**|
-|-------------------------|----------|----------|
-|BM25                     |0.8821    |0.9110    |
-|Dense                    |0.8813    |0.9105    |
-|RRF                      |0.8813    |0.9105    |
-|LambdaMART               |0.8809    |0.9089    |
-|**LambdaMART + features**|**0.8990**|**0.9226**|
+Three additional query–product features are introduced:
+
+- **Token overlap** — measures the proportion of query terms appearing in the product title
+- **BM25–Dense interaction** — captures the interaction between lexical and semantic retrieval scores
+- **Title term coverage** — indicates whether all query terms appear in the product title
+
+These features provide additional relevance signals to help the model distinguish between candidate products.
+
+## Results
+
+Ranking performance is evaluated using NDCG@3 and NDCG@5.
+
+| Method | NDCG@3 | NDCG@5 |
+|---|---:|---:|
+| BM25 | 0.882096 | 0.910985 |
+| Dense Retrieval | 0.881252 | 0.910517 |
+| RRF | 0.881259 | 0.910541 |
+| LambdaMART | 0.880931 | 0.908926 |
+| **LambdaMART + Features** | **0.896605** | **0.920452** |
+
+The feature-enhanced LambdaMART model achieved the best ranking performance, improving over the BM25 baseline:
+
+- **NDCG@3:** 0.882096 → 0.896605 (+1.65%)
+- **NDCG@5:** 0.910985 → 0.920452 (+1.04%)
+
+The results demonstrate that combining retrieval scores with additional query–product relevance features can improve the final ranking of search results.
